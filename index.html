@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客户消费行为分析看板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f5f6fa;
+  --card: #ffffff;
+  --text: #2d3436;
+  --sub: #636e72;
+  --accent: #6c5ce7;
+  --accent2: #00b894;
+  --danger: #e17055;
+  --warn: #fdcb6e;
+  --border: #e0e0e0;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --radius: 14px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); line-height:1.6;
+  min-height:100vh;
+}
+.header {
+  background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 100%);
+  color: #fff; padding: 20px 32px; text-align:center;
+}
+.header h1 { font-size: 26px; font-weight: 700; letter-spacing: 1px; }
+.header p { font-size: 13px; opacity:0.85; margin-top:4px; }
+.container { max-width: 1320px; margin:0 auto; padding: 20px; }
+
+/* 指标卡片 */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px; margin-bottom: 20px;
+}
+.metric-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 22px 20px; box-shadow: var(--shadow);
+  transition: transform 0.2s;
+}
+.metric-card:hover { transform: translateY(-2px); }
+.metric-card .label { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+.metric-card .value { font-size: 32px; font-weight: 700; color: var(--accent); }
+.metric-card .unit { font-size: 14px; color: var(--sub); margin-left: 4px; }
+.metric-card .sub-label { font-size: 12px; color: var(--sub); margin-top: 4px; }
+
+/* 筛选条 */
+.filter-bar {
+  background: var(--card); border-radius: var(--radius);
+  padding: 14px 20px; box-shadow: var(--shadow); margin-bottom: 20px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.filter-bar span.label { font-size: 14px; font-weight: 600; color: var(--sub); }
+.filter-bar select {
+  padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 14px; background: #fff; cursor: pointer; min-width: 130px;
+}
+.filter-bar select:focus { outline: none; border-color: var(--accent); }
+.filter-bar .reset {
+  padding: 8px 18px; background: var(--accent); color: #fff;
+  border: none; border-radius: 8px; font-size: 14px; cursor: pointer;
+}
+.filter-bar .reset:hover { opacity: 0.9; }
+
+/* 图表区 */
+.charts-row {
+  display: grid; gap: 16px; margin-bottom: 20px;
+}
+.charts-row.col2 { grid-template-columns: 1fr 1fr; }
+.charts-row.col3 { grid-template-columns: 1fr 1fr 1fr; }
+.chart-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow);
+}
+.chart-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+.chart-card .chart-wrap { position: relative; width: 100%; }
+.chart-card .chart-wrap canvas { width: 100% !important; }
+
+/* 模拟器 */
+.simulator {
+  background: var(--card); border-radius: var(--radius);
+  padding: 24px; box-shadow: var(--shadow); margin-bottom: 20px;
+}
+.simulator h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.sim-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+}
+.sim-group { }
+.sim-group label { display: block; font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 6px; }
+.sim-group input[type=range] { width: 100%; cursor: pointer; }
+.sim-group select { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.sim-group .range-val { font-size: 13px; color: var(--accent); font-weight: 600; margin-top: 4px; }
+.sim-result {
+  margin-top: 20px; padding: 16px 20px;
+  background: linear-gradient(135deg, #f8f7ff 0%, #fff 100%);
+  border-radius: 10px; border-left: 4px solid var(--accent);
+  display: flex; align-items: center; gap: 16px;
+}
+.sim-result .badge {
+  padding: 10px 24px; border-radius: 20px; font-size: 18px; font-weight: 700; color: #fff;
+}
+.sim-result .detail { font-size: 14px; color: var(--sub); line-height:1.8; }
+.badge-high { background: var(--accent2); }
+.badge-mid { background: #0984e3; }
+.badge-low { background: var(--danger); }
+
+/* 页脚 */
+.footer {
+  text-align: center; padding: 20px; color: var(--sub); font-size: 12px;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+
+@media (max-width: 900px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .charts-row.col2, .charts-row.col3 { grid-template-columns: 1fr; }
+  .sim-row { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>客户消费行为分析看板</h1>
+  <p>Customer Behavior Analytics · 基于 3,900 条交易数据 · 交互式探索</p>
+</div>
+
+<div class="container">
+
+  <!-- 指标卡片 -->
+  <div class="metrics">
+    <div class="metric-card">
+      <div class="label">总客户数</div>
+      <div class="value" id="val-customers">3,900</div>
+      <div class="sub-label">18 个分析维度</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">总销售额</div>
+      <div class="value">$<span id="val-revenue">233,081</span></div>
+      <div class="sub-label">平均客单价 $59.76</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">高价值客户占比</div>
+      <div class="value" id="val-highpct">8.8<span class="unit">%</span></div>
+      <div class="sub-label" id="val-highdetail">343 人 · 人均 $71.69</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">订阅率</div>
+      <div class="value" id="val-subrate">27.0<span class="unit">%</span></div>
+      <div class="sub-label" id="val-subdetail">1,053 人已订阅</div>
+    </div>
+  </div>
+
+  <!-- 全局筛选条 -->
+  <div class="filter-bar">
+    <span class="label">筛选维度</span>
+    <select id="filter-segment" onchange="applyFilter()">
+      <option value="all">全部客群</option>
+      <option value="高价值客户">高价值客户</option>
+      <option value="中价值客户">中价值客户</option>
+      <option value="低价值客户">低价值客户</option>
+    </select>
+    <select id="filter-category" onchange="applyFilter()">
+      <option value="all">全部分类</option>
+      <option value="Clothing">Clothing</option>
+      <option value="Accessories">Accessories</option>
+      <option value="Footwear">Footwear</option>
+      <option value="Outerwear">Outerwear</option>
+    </select>
+    <select id="filter-discount" onchange="applyFilter()">
+      <option value="all">全部折扣状态</option>
+      <option value="Yes">使用折扣</option>
+      <option value="No">未用折扣</option>
+    </select>
+    <button class="reset" onclick="resetFilter()">重置</button>
+  </div>
+
+  <!-- 图表第一排：品类饼图 + 客群柱形图 -->
+  <div class="charts-row col2">
+    <div class="chart-card">
+      <h3>品类销售结构（金额占比）</h3>
+      <div class="chart-wrap"><canvas id="chart-category"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>客户分群：人数与客单价</h3>
+      <div class="chart-wrap"><canvas id="chart-segment"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 图表第二排：折扣效果 + 季节×品类 -->
+  <div class="charts-row col2">
+    <div class="chart-card">
+      <h3>折扣效果：不同客群的折扣使用与客单价</h3>
+      <div class="chart-wrap"><canvas id="chart-discount"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>季节 × 品类：销售结构全年分布</h3>
+      <div class="chart-wrap"><canvas id="chart-season"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 图表第三排：性别对比 + 订阅对比 -->
+  <div class="charts-row col2">
+    <div class="chart-card">
+      <h3>性别差异：核心指标对比</h3>
+      <div class="chart-wrap"><canvas id="chart-gender"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>订阅价值：订阅 vs 未订阅</h3>
+      <div class="chart-wrap"><canvas id="chart-subscription"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 客群模拟器 -->
+  <div class="simulator">
+    <h3>客群模拟器 — 输入消费行为参数，实时预测客户分层</h3>
+    <div class="sim-row">
+      <div class="sim-group">
+        <label>消费金额 ($)</label>
+        <input type="range" min="20" max="100" value="60" step="1" id="sim-amount" oninput="updateSimulator()">
+        <div class="range-val" id="sim-amount-val">$60</div>
+      </div>
+      <div class="sim-group">
+        <label>购买频率</label>
+        <select id="sim-freq" onchange="updateSimulator()">
+          <option value="Weekly">Weekly（每周）</option>
+          <option value="Bi-Weekly">Bi-Weekly（双周）</option>
+          <option value="Fortnightly">Fortnightly（每两周）</option>
+          <option value="Monthly" selected>Monthly（每月）</option>
+          <option value="Quarterly">Quarterly（每季度）</option>
+          <option value="Every 3 Months">Every 3 Months</option>
+          <option value="Annually">Annually（每年）</option>
+        </select>
+      </div>
+      <div class="sim-group">
+        <label>订阅状态</label>
+        <select id="sim-sub" onchange="updateSimulator()">
+          <option value="Yes">已订阅</option>
+          <option value="No" selected>未订阅</option>
+        </select>
+      </div>
+      <div class="sim-group">
+        <label>历史购买次数</label>
+        <input type="range" min="0" max="50" value="20" step="1" id="sim-prev" oninput="updateSimulator()">
+        <div class="range-val" id="sim-prev-val">20 次</div>
+      </div>
+    </div>
+    <div class="sim-result" id="sim-result">
+      <div class="badge badge-mid">中价值客户</div>
+      <div class="detail" id="sim-detail">
+        M 分: 2 · F 分: 2 · L 分: 1 · 综合得分: 5 / 9<br>
+        该参数水平在所有 3,900 名客户中属于常见区间
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    数据来源：Customer Shopping Behavior Dataset (Kaggle) · 工具：Excel · SQL (SQLite) · Chart.js · AI 辅助开发
+  </div>
+
+</div>
+
+<script>
+// ==================== 静态数据 ====================
+const categoryData = {
+  Clothing:   { count: 1737, total: 104264, avg: 60.03 },
+  Accessories:{ count: 1240, total: 74200,  avg: 59.84 },
+  Footwear:   { count: 599,  total: 36093,  avg: 60.26 },
+  Outerwear:  { count: 324,  total: 18524,  avg: 57.17 }
+};
+const totalCustomers = 3900, totalRevenue = 233081, avgOrder = 59.76, subRate = 27.0, subCount = 1053;
+
+const segmentData = {
+  '高价值客户': { count: 343,  pct: 8.8,  avgAmount: 71.69, avgPrev: 35.74, avgRating: 3.79 },
+  '中价值客户': { count: 3269, pct: 83.8, avgAmount: 60.77, avgPrev: 25.30, avgRating: 3.76 },
+  '低价值客户': { count: 288,  pct: 7.4,  avgAmount: 34.20, avgPrev: 14.95, avgRating: 3.68 }
+};
+
+const discountBySegment = {
+  '高价值客户': { Yes: { count: 262, avg: 70.64 }, No: { count: 81,  avg: 75.09 } },
+  '中价值客户': { Yes: { count: 1353,avg: 58.22 }, No: { count: 1916,avg: 62.56 } },
+  '低价值客户': { Yes: { count: 62,  avg: 34.27 }, No: { count: 226, avg: 34.18 } }
+};
+
+const seasonByCategory = {
+  Spring: { Accessories: 30.13, Clothing: 45.45, Footwear: 16.32, Outerwear: 8.11 },
+  Summer: { Accessories: 32.67, Clothing: 42.72, Footwear: 16.75, Outerwear: 7.85 },
+  Fall:   { Accessories: 33.23, Clothing: 43.79, Footwear: 13.95, Outerwear: 9.03 },
+  Winter: { Accessories: 31.20, Clothing: 46.14, Footwear: 14.42, Outerwear: 8.24 }
+};
+
+const genderData = {
+  Female: { count: 1248, pct: 32.0, avgAmount: 60.25, avgPrev: 24.60, avgRating: 3.74 },
+  Male:   { count: 2652, pct: 68.0, avgAmount: 59.54, avgPrev: 25.71, avgRating: 3.75 }
+};
+
+const subscriptionData = {
+  Yes: { count: 1053, pct: 27.0, avgAmount: 59.49, avgPrev: 26.08, avgRating: 3.74 },
+  No:  { count: 2847, pct: 73.0, avgAmount: 59.87, avgPrev: 25.08, avgRating: 3.75 }
+};
+
+// ==================== 图表实例 ====================
+let charts = {};
+
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+}
+
+// 品类饼图
+function renderCategory() {
+  destroyChart('category');
+  const labels = Object.keys(categoryData);
+  const data = labels.map(k => categoryData[k].total);
+  charts.category = new Chart(document.getElementById('chart-category'), {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: data,
+        backgroundColor: ['#6c5ce7','#00b894','#fdcb6e','#e17055'],
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 20, font: { size: 13 } } },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+              const pct = (ctx.parsed / total * 100).toFixed(1);
+              return ` ${ctx.label}: $${ctx.parsed.toLocaleString()} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+// 客群柱形图
+function renderSegment() {
+  destroyChart('segment');
+  const labels = Object.keys(segmentData);
+  const counts = labels.map(k => segmentData[k].count);
+  const avgs = labels.map(k => segmentData[k].avgAmount);
+  charts.segment = new Chart(document.getElementById('chart-segment'), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: '人数', data: counts, yAxisID: 'y',
+          backgroundColor: '#a29bfe', borderRadius: 6, borderSkipped: false
+        },
+        {
+          label: '平均客单价 ($)', data: avgs, yAxisID: 'y1',
+          backgroundColor: '#00b894', borderRadius: 6, borderSkipped: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y:  { position: 'left',  title: { display: true, text: '人数' }, beginAtZero: true },
+        y1: { position: 'right', title: { display: true, text: '客单价 ($)' }, beginAtZero: true, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+}
+
+// 折扣效果
+function renderDiscount() {
+  destroyChart('discount');
+  const labels = Object.keys(discountBySegment);
+  const datasets = [
+    {
+      label: '未用折扣 客单价',
+      data: labels.map(k => discountBySegment[k].No.avg),
+      backgroundColor: '#dfe6e9', borderRadius: 6, borderSkipped: false
+    },
+    {
+      label: '使用折扣 客单价',
+      data: labels.map(k => discountBySegment[k].Yes.avg),
+      backgroundColor: '#6c5ce7', borderRadius: 6, borderSkipped: false
+    }
+  ];
+  charts.discount = new Chart(document.getElementById('chart-discount'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { title: { display: true, text: '平均客单价 ($)' }, beginAtZero: true } }
+    }
+  });
+}
+
+// 季节 × 品类
+function renderSeason() {
+  destroyChart('season');
+  const cats = ['Clothing','Accessories','Footwear','Outerwear'];
+  const seasons = ['Spring','Summer','Fall','Winter'];
+  const colors = ['#6c5ce7','#00b894','#fdcb6e','#e17055'];
+  const datasets = cats.map((cat, i) => ({
+    label: cat,
+    data: seasons.map(s => seasonByCategory[s][cat]),
+    backgroundColor: colors[i], borderRadius: 4, borderSkipped: false
+  }));
+  charts.season = new Chart(document.getElementById('chart-season'), {
+    type: 'bar',
+    data: { labels: seasons, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: '占比 (%)' } } }
+    }
+  });
+}
+
+// 性别对比
+function renderGender() {
+  destroyChart('gender');
+  charts.gender = new Chart(document.getElementById('chart-gender'), {
+    type: 'bar',
+    data: {
+      labels: ['Female','Male'],
+      datasets: [
+        { label: '平均客单价 ($)', data: [60.25, 59.54], backgroundColor: '#6c5ce7', borderRadius: 6, borderSkipped: false },
+        { label: '平均历史购买', data: [24.60, 25.71], backgroundColor: '#00b894', borderRadius: 6, borderSkipped: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+// 订阅对比
+function renderSubscription() {
+  destroyChart('subscription');
+  charts.subscription = new Chart(document.getElementById('chart-subscription'), {
+    type: 'bar',
+    data: {
+      labels: ['未订阅','已订阅'],
+      datasets: [
+        { label: '平均客单价 ($)', data: [59.87, 59.49], backgroundColor: '#6c5ce7', borderRadius: 6, borderSkipped: false },
+        { label: '平均历史购买', data: [25.08, 26.08], backgroundColor: '#00b894', borderRadius: 6, borderSkipped: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+// ==================== 筛选逻辑 ====================
+function applyFilter() {
+  const seg = document.getElementById('filter-segment').value;
+  const cat = document.getElementById('filter-category').value;
+  const disc = document.getElementById('filter-discount').value;
+
+  // 更新指标卡片
+  let custVal = totalCustomers, revVal = totalRevenue, highPct = segmentData['高价值客户'].pct;
+  let highDetail = `343 人 · 人均 $${segmentData['高价值客户'].avgAmount}`;
+  let subVal = subRate, subDetail = `${subCount} 人已订阅`;
+
+  if (seg !== 'all') {
+    const s = segmentData[seg];
+    custVal = s.count;
+    revVal = Math.round(s.count * s.avgAmount);
+    highPct = (seg === '高价值客户') ? 100 : 0;
+    highDetail = `${s.count} 人 · 人均 $${s.avgAmount}`;
+    subVal = (seg === '高价值客户') ? 70.0 : (seg === '中价值客户' ? 24.9 : 0);
+    subDetail = `订阅率 ${subVal}%`;
+  }
+  if (cat !== 'all') {
+    const c = categoryData[cat];
+    custVal = c.count;
+    revVal = c.total;
+    highPct = '-';
+    highDetail = `品类: ${cat} · ${c.count} 单`;
+    subVal = '-';
+    subDetail = `品类: ${cat}`;
+  }
+  if (disc !== 'all') {
+    const discCount = disc === 'Yes' ? 1677 : 2223;
+    custVal = discCount;
+    revVal = Math.round(discCount * (disc === 'Yes' ? 59.28 : 60.13));
+  }
+
+  document.getElementById('val-customers').textContent = typeof custVal === 'number' ? custVal.toLocaleString() : custVal;
+  document.getElementById('val-revenue').textContent = typeof revVal === 'number' ? revVal.toLocaleString() : revVal;
+  document.getElementById('val-highpct').innerHTML = typeof highPct === 'number' ? `${highPct}<span class="unit">%</span>` : highPct;
+  document.getElementById('val-highdetail').textContent = highDetail;
+  document.getElementById('val-subrate').innerHTML = typeof subVal === 'number' ? `${subVal}<span class="unit">%</span>` : subVal;
+  document.getElementById('val-subdetail').textContent = subDetail;
+
+  // 客群图根据品类筛选变数据
+  if (cat !== 'all') {
+    destroyChart('segment');
+    const sdata = segmentData;
+    charts.segment = new Chart(document.getElementById('chart-segment'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(sdata),
+        datasets: [
+          { label: '人数', data: Object.keys(sdata).map(k => Math.round(sdata[k].count * categoryData[cat].count / totalCustomers)), yAxisID: 'y', backgroundColor: '#a29bfe', borderRadius: 6, borderSkipped: false },
+          { label: '平均客单价 ($)', data: Object.keys(sdata).map(k => sdata[k].avgAmount), yAxisID: 'y1', backgroundColor: '#00b894', borderRadius: 6, borderSkipped: false }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          y:  { position: 'left', title: { display: true, text: '人数' }, beginAtZero: true },
+          y1: { position: 'right', title: { display: true, text: '客单价 ($)' }, beginAtZero: true, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  } else {
+    renderSegment();
+  }
+}
+
+function resetFilter() {
+  document.getElementById('filter-segment').value = 'all';
+  document.getElementById('filter-category').value = 'all';
+  document.getElementById('filter-discount').value = 'all';
+  renderAll();
+}
+
+// ==================== 模拟器 ====================
+function updateSimulator() {
+  const amt = parseInt(document.getElementById('sim-amount').value);
+  const freq = document.getElementById('sim-freq').value;
+  const sub = document.getElementById('sim-sub').value;
+  const prev = parseInt(document.getElementById('sim-prev').value);
+
+  document.getElementById('sim-amount-val').textContent = '$' + amt;
+  document.getElementById('sim-prev-val').textContent = prev + ' 次';
+
+  // M 分
+  let mScore = amt >= 100 ? 3 : (amt >= 50 ? 2 : 1);
+  // F 分
+  let fScore;
+  if (freq === 'Weekly') fScore = 3;
+  else if (['Bi-Weekly','Fortnightly','Monthly'].includes(freq)) fScore = 2;
+  else fScore = 1;
+  // L 分
+  let lScore;
+  if (sub === 'Yes' && prev >= 30) lScore = 3;
+  else if (sub === 'Yes' || prev >= 30) lScore = 2;
+  else lScore = 1;
+  const total = mScore + fScore + lScore;
+
+  let segName, badgeClass, desc;
+  if (total >= 7) {
+    segName = '高价值客户'; badgeClass = 'badge-high';
+    desc = '该参数水平对应平台核心用户群，客单价高、黏性强，建议优先维护。';
+  } else if (total >= 4) {
+    segName = '中价值客户'; badgeClass = 'badge-mid';
+    desc = '该参数水平在平台最主流（占 83.8%），有向高价值转化的空间。';
+  } else {
+    segName = '低价值客户'; badgeClass = 'badge-low';
+    desc = '该参数水平属于低频低消费群体，整体贡献有限，需低成本唤醒。';
+  }
+
+  document.getElementById('sim-result').innerHTML = `
+    <div class="badge ${badgeClass}">${segName}</div>
+    <div class="detail">
+      M 分: ${mScore} · F 分: ${fScore} · L 分: ${lScore} · 综合得分: ${total} / 9<br>
+      ${desc}
+    </div>`;
+}
+
+// ==================== 初始化 ====================
+function renderAll() {
+  renderCategory();
+  renderSegment();
+  renderDiscount();
+  renderSeason();
+  renderGender();
+  renderSubscription();
+  updateSimulator();
+  // 重置指标卡片
+  document.getElementById('val-customers').textContent = '3,900';
+  document.getElementById('val-revenue').textContent = '233,081';
+  document.getElementById('val-highpct').innerHTML = '8.8<span class="unit">%</span>';
+  document.getElementById('val-highdetail').textContent = '343 人 · 人均 $71.69';
+  document.getElementById('val-subrate').innerHTML = '27.0<span class="unit">%</span>';
+  document.getElementById('val-subdetail').textContent = '1,053 人已订阅';
+}
+
+renderAll();
+</script>
+</body>
+</html>
